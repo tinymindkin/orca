@@ -81,9 +81,8 @@ export function BotExecutionProfilesGroup({
       }
     } catch (cause) {
       setError(botErrorMessage(cause))
-    } finally {
-      setSaving(false)
     }
+    setSaving(false)
   }
   const disabled = off || saving
   return (

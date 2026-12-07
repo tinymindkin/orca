@@ -35,9 +35,8 @@ export function BotExecutionProfileMenuItems({ bot }: { bot: Bot }): React.JSX.E
       )
     } catch (error) {
       toast.error(botErrorMessage(error))
-    } finally {
-      setStarting(false)
     }
+    setStarting(false)
   }
   return (
     <>
