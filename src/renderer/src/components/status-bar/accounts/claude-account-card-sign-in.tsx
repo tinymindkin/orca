@@ -4,7 +4,10 @@ import { useAppStore } from '../../../store/index'
 import { signInToClaudeAccount } from '@/lib/provider-accounts/claude-account-sign-in'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { InlineUsageSignInAction } from '../usage/InlineProviderUsage'
+import { InlineUsageSignInAction, InlineUsageSkeleton } from '../usage/InlineProviderUsage'
+import { AccountUsageGauge, AccountUsageNotChecked } from './AccountUsageGauge'
+import { claudeInactiveUsageId } from '../../../../../shared/agent-accounts/claude/claude-system-default-usage'
+import type { ClaudeStatusSwitchTarget } from './status-bar-runtime-targets'
 import { TriangleAlert } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -133,4 +136,37 @@ function ClaudeAccountCardSignedOut({
       />
     </div>
   )
+}
+
+export function renderClaudeRowUsage({
+  target,
+  inactiveUsage,
+  liveActiveUsage,
+  hasActiveRuntimeEnvironment
+}: {
+  target: ClaudeStatusSwitchTarget
+  inactiveUsage: { isFetching: boolean; rateLimits: ProviderRateLimits | null } | undefined
+  liveActiveUsage: ProviderRateLimits | null
+  hasActiveRuntimeEnvironment: boolean
+}): React.ReactNode {
+  if (target.active && !target.needsSignIn && liveActiveUsage) {
+    return (
+      <AccountUsageGauge
+        limits={liveActiveUsage}
+        isFetching={liveActiveUsage.status === 'fetching'}
+      />
+    )
+  }
+  if (inactiveUsage?.isFetching && !inactiveUsage.rateLimits) {
+    return <InlineUsageSkeleton />
+  }
+  if (inactiveUsage?.rateLimits) {
+    return (
+      <AccountUsageGauge limits={inactiveUsage.rateLimits} isFetching={inactiveUsage.isFetching} />
+    )
+  }
+  // Why local only: an older host publishes no per-account readings, so "not checked" could be false.
+  return claudeInactiveUsageId(target) && !hasActiveRuntimeEnvironment ? (
+    <AccountUsageNotChecked />
+  ) : null
 }
