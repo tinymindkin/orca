@@ -32,6 +32,7 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 
 export const CODEX_WINDOWS_RESTART_UNAVAILABLE = 'codex_windows_shared_history_restart_unavailable'
+export const CODEX_WINDOWS_RESTART_KEPT_RUNNING = `${CODEX_WINDOWS_RESTART_UNAVAILABLE}:kept`
 
 export type AgentAccountRestartStartup = {
   command: string
@@ -82,6 +83,10 @@ export function windowsCodexRestartRefusalText(t = translate): string {
 
 export function readWindowsCodexRestartRefusal(error: string): string | null {
   return error.includes(CODEX_WINDOWS_RESTART_UNAVAILABLE) ? windowsCodexRestartRefusalText() : null
+}
+
+export function isWindowsCodexRestartKeptRunning(error: string): boolean {
+  return error.includes(CODEX_WINDOWS_RESTART_KEPT_RUNNING)
 }
 
 /**

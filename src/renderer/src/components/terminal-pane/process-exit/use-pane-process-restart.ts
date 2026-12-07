@@ -8,6 +8,7 @@ import { clearPaneTerminalError } from '../errors/terminal-error-accumulation'
 import type { PtyConnectionDeps } from '../pty-connection/pty-connection-deps'
 import type { TerminalPaneCloseController } from '../layout/close/use-terminal-pane-close-actions'
 import { clearRetainedInlineScrollback } from '../snapshots/terminal-scrollback-ref-hydration'
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 
 export function usePaneProcessRestart({
   clearCodexRestartNotice,
@@ -99,13 +100,18 @@ export function usePaneProcessRestart({
         const existingPtyId = transport?.getPtyId()
         if (existingPtyId) {
           suppressPtyExit(existingPtyId)
-          clearCodexRestartNotice(existingPtyId)
           clearTabPtyId(tabId, existingPtyId)
         }
         panePtyBinding?.dispose()
         panePtyBindingsRef.current.delete(paneId)
         syncPanePtyLayoutBinding(paneId, null)
         const replacesPtyId = releasePaneTransportForRestart(transport)
+        if (
+          existingPtyId &&
+          (!replacesPtyId || ORCA_LAYOUT_OWNER_IS_MAIN || startup?.launchAgent !== 'codex')
+        ) {
+          clearCodexRestartNotice(existingPtyId)
+        }
         paneTransportsRef.current.delete(paneId)
         setCacheTimerStartedAt(makePaneKey(tabId, pane.leafId), null)
         setTerminalError(null)

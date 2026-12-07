@@ -25,7 +25,30 @@ import { releaseDeferredCwdFence } from './deferred-spawn-release'
 import { mainRunsPaneStart } from './main-starts-pane'
 import { isClosedPaneRefusal } from '../../../../../../shared/workspace-layout/closed-pane-spawn-refusal'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
-import { readWindowsCodexRestartRefusal } from '@/lib/agent-session/accounts/agent-account-restart-startup'
+import {
+  isWindowsCodexRestartKeptRunning,
+  readWindowsCodexRestartRefusal,
+  showWindowsCodexRestartRefusal
+} from '@/lib/agent-session/accounts/agent-account-restart-startup'
+import { startDeferredSessionReattach } from '../reattach/deferred-session-reattach-connect'
+
+function clearRestartStartupOptions(
+  transportOptions: ConnectPanePtySession['transportOptions'] | undefined
+): void {
+  if (!transportOptions) {
+    return
+  }
+  transportOptions.command = undefined
+  transportOptions.commandDelivery = undefined
+  transportOptions.startupCommandDelivery = undefined
+  transportOptions.launchConfig = undefined
+  transportOptions.resumeProviderSession = undefined
+  transportOptions.resumeOrigin = undefined
+  transportOptions.launchToken = undefined
+  transportOptions.launchAgent = undefined
+  transportOptions.agentLaunch = undefined
+  transportOptions.freshAgentLaunch = undefined
+}
 
 export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
   const startFreshSpawn = (
@@ -80,6 +103,8 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
     const visibleAtSpawn = session.deps.isVisibleRef.current === true
     let ownerRefused = false
     let paneClosed = false
+    let claimedReplacedPtyId: string | null = null
+    let keptReplacedPtyId: string | null = null
     const outputCallbacks = session.captureTransportOutputCallbacks(
       (message: string) => {
         if (ORCA_LAYOUT_OWNER_IS_MAIN && isClosedPaneRefusal(message)) {
@@ -87,6 +112,11 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
           return
         }
         ownerRefused ||= isPaneOwnerRefusal(message)
+        if (claimedReplacedPtyId && isWindowsCodexRestartKeptRunning(message)) {
+          keptReplacedPtyId = claimedReplacedPtyId
+          paneClosed = true
+          return
+        }
         const restartRefusal = readWindowsCodexRestartRefusal(message)
         if (restartRefusal) {
           // Remounting after a refused restart would open a fresh shell in this pane.
@@ -98,6 +128,42 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
       toProcessExitStartup(coldRestoreOverride ?? effectiveStartup),
       coldRestoreOverride ?? effectiveStartup
     )
+    const restoreKeptReplacedPty = (keptPtyId: string): string | null => {
+      session.userRestart = false
+      session.deps.consumeSuppressedPtyExit(keptPtyId)
+      showWindowsCodexRestartRefusal(keptPtyId)
+      releaseDeferredCwdFence(session)
+      clearPreSignaledSerializer()
+      session.finishReattachLiveDataDeferral(false, outputCallbacks.generation)
+      if (
+        session.paneStartup?.launchConfig ||
+        (startupOverride && 'launchConfig' in startupOverride)
+      ) {
+        session.clearRegisteredStartupLaunchConfig(coldRestoreOverride ?? effectiveStartup)
+      }
+      if (!session.disposed && outputCallbacks.generation === session.transportStreamGeneration) {
+        session.paneStartup = null
+        session.pendingStartupCommand = null
+        clearRestartStartupOptions(session.transportOptions)
+        startDeferredSessionReattach(session, keptPtyId)
+        return null
+      }
+      const state = useAppStore.getState()
+      const tab = findTerminalTabForPane(state, session.deps.worktreeId, session.deps.tabId)
+      const currentLeafPtyId =
+        state.terminalLayoutsByTabId[session.deps.tabId]?.ptyIdsByLeafId?.[session.pane.leafId]
+      if (tab && (tab.generation ?? 0) === session.tabGeneration && !currentLeafPtyId) {
+        session.deps.updateTabPtyId(session.deps.tabId, keptPtyId)
+        state.replaceTerminalLayoutPanePtyId?.(session.deps.tabId, session.pane.leafId, keptPtyId)
+        return keptPtyId
+      }
+      // Pane closed or rebound while the refusal was in flight; stop the kept PTY so it cannot orphan.
+      state.clearCodexRestartNotice?.(keptPtyId)
+      void Promise.resolve()
+        .then(() => window.api.pty.kill(keptPtyId, { replaced: true }))
+        .catch(() => {})
+      return null
+    }
     const spawnedRaw = session.transport.connect({
       url: '',
       cols: session.cols,
@@ -123,7 +189,15 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
       // Why: a restart swaps one live session for one, and main stops the old PTY before admission.
       resumeSpawnIntent:
         visibleAtSpawn || session.userRestart ? 'user-resume' : 'automatic-restore',
-      ...(session.userRestart ? { claimReplacedPtyId: session.claimPendingReplacedPtyId } : {}),
+      ...(session.userRestart
+        ? {
+            claimReplacedPtyId: () => {
+              const replacedPtyId = session.claimPendingReplacedPtyId()
+              claimedReplacedPtyId = replacedPtyId
+              return replacedPtyId
+            }
+          }
+        : {}),
       shouldContinue: () =>
         !session.disposed &&
         (findTerminalTabForPane(useAppStore.getState(), session.deps.worktreeId, session.deps.tabId)
@@ -138,6 +212,12 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
       })
     const trackedPromise: Promise<string | null> = Promise.resolve(spawnedRaw)
       .then(async (spawnedPtyId) => {
+        if (keptReplacedPtyId) {
+          return restoreKeptReplacedPty(keptReplacedPtyId)
+        }
+        if (claimedReplacedPtyId) {
+          useAppStore.getState().clearCodexRestartNotice?.(claimedReplacedPtyId)
+        }
         if (outputCallbacks.generation !== session.transportStreamGeneration) {
           session.finishReattachLiveDataDeferral(false, outputCallbacks.generation)
           clearPreSignaledSerializer()
@@ -268,6 +348,13 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
       })
       .catch(async (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error)
+        if (claimedReplacedPtyId && isWindowsCodexRestartKeptRunning(message)) {
+          paneClosed = true
+          return restoreKeptReplacedPty(claimedReplacedPtyId)
+        }
+        if (claimedReplacedPtyId) {
+          useAppStore.getState().clearCodexRestartNotice?.(claimedReplacedPtyId)
+        }
         const refused =
           isPaneOwnerRefusal(message) ||
           (ORCA_LAYOUT_OWNER_IS_MAIN && isClosedPaneRefusal(message)) ||

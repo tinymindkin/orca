@@ -10,6 +10,7 @@ import { discardTerminalOutput } from '@/lib/pane-manager/terminal-output/pane-t
 import '@/lib/agent-session/resume/sleeping-agent-pane-ownership'
 import { releaseRendererPtyVisibilityClaim } from '../pty-transport/delivery/pty-renderer-delivery-claims'
 import { isRemoteRuntimePtyId } from '../../../../../shared/remote-runtime/remote-runtime-pty-id'
+import { useAppStore } from '@/store/index'
 import type { ConnectPanePtySession } from './connect-pane-pty-session'
 import { wakeHibernatedPaneIfArmed } from './lifecycle/hibernated-pane-wake'
 import { syncRemoteOutputCadence } from './output/remote-output-cadence'
@@ -155,6 +156,7 @@ export function createPanePtyBinding(session: ConnectPanePtySession): PanePtyBin
       session.startupTiming?.finish('disposed')
       const unsentReplacedPtyId: string | null = session.claimPendingReplacedPtyId()
       if (unsentReplacedPtyId) {
+        useAppStore.getState().clearCodexRestartNotice?.(unsentReplacedPtyId)
         // Why: no spawn will carry this stop now; a plain kill would let main retire the restarting pane's tab.
         void Promise.resolve()
           .then(() => window.api.pty.kill(unsentReplacedPtyId, { replaced: true }))
