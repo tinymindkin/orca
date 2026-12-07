@@ -14,8 +14,12 @@ export async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (params.updates.slackMirror !== undefined) {
     ownerOnly(context, 'Only the owner can change what posts to Slack')
   }
+  if (params.updates.executionProfiles !== undefined && botShareScopedView(context)) {
+    throw new Error('Only the owner can configure execution profiles')
+  }
   const u = params.updates
   if (
+    u.executionProfiles !== undefined ||
     u.members !== undefined ||
     u.addMembers !== undefined ||
     u.permissionMode !== undefined ||

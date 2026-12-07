@@ -1,3 +1,4 @@
+import { BotExecutionProfileMenuItems } from './BotExecutionProfileMenuItems'
 import React from 'react'
 import {
   DropdownMenuItem,
@@ -40,6 +41,7 @@ export function BotNewChatMenuItems({
           {t('bots.newHomeChat.hint', 'starts fresh')}
         </span>
       </DropdownMenuItem>
+      <BotExecutionProfileMenuItems bot={bot} />
       <DropdownMenuSeparator />
       <DropdownMenuLabel>
         {t('bots.sideChatsWith', 'Side chats with {{name}}', { name: bot.name })}

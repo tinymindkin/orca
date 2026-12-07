@@ -27872,6 +27872,24 @@
     "openDiff": "打开差异"
   },
   "bots": {
+    "executionProfiles": {
+      "title": "执行配置",
+      "intro": "选择新会话的执行位置",
+      "boundary": "目标电脑需要运行 Orca 并完成配对。远程会话使用目标 Bot 自己的技能、记忆和权限，目前尚未同步。",
+      "remove": "移除",
+      "computer": "电脑",
+      "computerLabel": "执行电脑",
+      "home": "Bot 所在电脑",
+      "destination": "目标 Bot",
+      "selectBot": "选择 Bot",
+      "agent": "编程工具",
+      "selectAgent": "选择编程工具",
+      "name": "配置名称",
+      "loading": "正在检查电脑…",
+      "addTitle": "添加执行配置",
+      "add": "添加",
+      "saveFailed": "无法保存执行配置。"
+    },
     "connectorBrowser": {
       "openIn": "打开方式…",
       "regularBrowser": "此电脑的默认浏览器",

@@ -1,3 +1,4 @@
+import { BotExecutionProfilesGroup } from './BotExecutionProfilesGroup'
 // The settings view's root: the bot's card, then Agent, Schedule, Soul and memory, Access and Notifications, then Delete.
 import { useContext, useState } from 'react'
 import {
@@ -383,6 +384,7 @@ export function BotSettingsRoot({
           }
         />
       </SettingsInsetGroup>
+      <BotExecutionProfilesGroup bot={bot} update={update} />
       <BotProjectBindingGroup bot={bot} update={update} />
       {tidyUpSupported(bot.agent) ? <ScheduleGroup bot={bot} update={update} open={open} /> : null}
       <BotItemsSettingsGroup bot={bot} update={update} />

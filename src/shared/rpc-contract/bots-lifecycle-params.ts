@@ -1,3 +1,4 @@
+import { BotExecutionProfilesSchema } from '../bots/bot-execution-profiles'
 import { TIDY_UP_EVERY_CHOICES } from '../bots/bot-tidy-up'
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
@@ -142,6 +143,7 @@ export const BotUpdate = lazyZodSchema(() =>
       .object({
         name: BotNameSchema.optional(),
         agent: z.enum(BOT_AGENTS).optional(),
+        executionProfiles: BotExecutionProfilesSchema.optional(),
         avatar: SettableBotAvatar.optional(),
         /** The mascot revision visible when its color or outfit was picked. */
         lookAtEpoch: z.uuid().optional(),

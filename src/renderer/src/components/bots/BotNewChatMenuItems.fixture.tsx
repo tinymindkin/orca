@@ -21,6 +21,15 @@ const bot: Bot = {
   folder: 'release-helper',
   folderWorkspaceId: 'fw-release-helper',
   agent: 'claude',
+  executionProfiles: [
+    { id: 'mac', name: 'Mac · Claude', agent: 'claude', target: { kind: 'home' } },
+    {
+      id: 'linux',
+      name: 'Linux · Codex',
+      agent: 'codex',
+      target: { kind: 'paired', environmentId: 'linux', botId: 'worker' }
+    }
+  ],
   avatar: null,
   paused: false,
   notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },

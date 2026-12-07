@@ -29275,6 +29275,24 @@
     "terminalUnverifiable": "Orca couldn't check whether the WSL distro {{distro}} is running, so it didn't start this terminal. Start the distro, then try again."
   },
   "bots": {
+    "executionProfiles": {
+      "title": "Execution profiles",
+      "intro": "Choose where new chats run",
+      "boundary": "Paired computers need Orca and a destination bot. Remote chats use that bot’s own skills, memory and permissions; these are not synchronized yet.",
+      "remove": "Remove",
+      "computer": "Computer",
+      "computerLabel": "Execution computer",
+      "home": "Bot’s computer",
+      "destination": "Destination bot",
+      "selectBot": "Select bot",
+      "agent": "Coding agent",
+      "selectAgent": "Select agent",
+      "name": "Profile name",
+      "loading": "Checking computer…",
+      "addTitle": "Add execution profile",
+      "add": "Add",
+      "saveFailed": "Execution profiles could not be saved."
+    },
     "connectorBrowser": {
       "openIn": "Open in…",
       "regularBrowser": "Regular browser on this computer",
